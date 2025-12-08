@@ -13,7 +13,10 @@ trait SolutionHelpers {
 
   implicit class RichString(string: String) {
      final def toStringList(separator: Char): List[String] = string.split(separator).toList
+     final def isNotWhiteSpace: Boolean = string.toList.exists { ch => !ch.isWhitespace }
+     final def removeAllWhiteSpace: String = string.replaceAll("\\s", "")
   }
+
 
   implicit class RichIterator[A](iterator: Iterator[A]) {
     def groupMapReduce[K, B](key: A => K)(f: A => B)(reduce: (B, B) => B): Map[K, B] =
@@ -124,7 +127,16 @@ trait SolutionHelpers {
       loop(list)
     }
 
-
+    def toOverlappedTuples: List[(A, A)] = {
+      def loop(current: List[A], acc: List[(A, A)] = List.empty ): List[(A, A)] = {
+        current match {
+          case Nil => acc.reverse
+          case _ :: Nil => acc.reverse
+          case head :: next :: tail => loop( next :: tail, (head, next) :: acc)
+        }
+      }
+      loop(list)
+    }
 
     def dropRightWhile(filter: A => Boolean): List[A] = {
       list.reverse.dropWhile(filter).reverse

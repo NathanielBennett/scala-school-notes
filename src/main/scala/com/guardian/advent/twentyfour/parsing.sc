@@ -1,6 +1,7 @@
-val s = "12345677"
-val d = "12345677"
+val l = List(1, 2)
 
-val halfLen = d.length / 2
+l.flatMap {
+  i => if(i == 1) List(1)
+  else List(i, i + 1, i + 2)
 
-d.splitAt(halfLen)
+}

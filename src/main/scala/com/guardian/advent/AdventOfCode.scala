@@ -30,7 +30,7 @@ trait SequenceConverter[T, U <: AbstractSeq[T]] {
 
 trait AdventOfCodeParser[T, U <: AbstractSeq[T]] extends SequenceConverter[T,U]  with RawInputProvider[U] {
 
-  def lineParser(line: String): Option[T]
+  def lineParser(line: String): Option[T] = None
   def sequenceToCollection(seq: Seq[T]) : U
 
   override def toSeq(list: List[String]): AbstractSeq[String] = list
@@ -70,12 +70,15 @@ trait AdventOfCodeInstructionsParser[T, U <: AbstractSeq[T], V, W <: AbstractSeq
 
   private def lineFilter(list: List[String]): List[String] = list.takeWhile{ s => !s.isEmpty }
 
-  override def rawInput: (U, W) =  {
+  protected def splitRawInput(): (List[String], List[String]) = {
+
     val rawInput = getLines{ Some( list  => lineFilter(list) ) }
-
-    //TODO sort
     val rawInstruction  = getLines{ Some( list  => lineFilter(list.reverse) ) }.reverse
+    (rawInput, rawInstruction)
+  }
 
+  override def rawInput: (U, W) =  {
+    val (rawInput, rawInstruction) = splitRawInput()
     ( inputParser.parseLinesFromResource(rawInput), instructionParser.parseLinesFromResource(rawInstruction) )
   }
 }

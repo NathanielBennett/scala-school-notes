@@ -31,7 +31,7 @@ trait IntegerListParser extends AdventOfCodeParser[List[Int], List[List[Int]]]  
   }.toOption
 
   override def lineParser(line: String): Option[List[Int]] = Try {
-    line.split(separator).map(_.toInt).toList
+    line.split(separator).toList.flatMap { s =>Try{s.trim.toInt}.toOption }
   }.toOption
 }
 
@@ -81,3 +81,16 @@ trait GenericSingleLineTupleParser[A, B] extends GenericTupleParser[A, B]  {
   }
 }
 
+trait SingleLineListParser[T] extends AdventOfCodeParser[T, List[T]] {
+
+  override def sequenceToCollection(seq: Seq[T]): List[T] = seq.toList
+
+  def lineToList(line: String): Option[List[T]]
+
+  override def parseLinesFromResource(lines: List[String]): List[T] = {
+   (for{
+      line <- lines.headOption
+      raw <- lineToList(line)
+    } yield  raw).getOrElse(List.empty)
+  }
+}

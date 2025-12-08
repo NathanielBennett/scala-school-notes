@@ -45,8 +45,8 @@ trait DecemberFive[A] extends DecemberTwentyFive[A, (List[(Long, Long)], List[Lo
 }
 
 trait DecemberFivePartOne extends DecemberFive[Int] {
-  override def rawSolution: List[Long] = ingredients.filter{ ingredient => isFresh( ranges, ingredient) }
 
+  override def rawSolution: List[Long] = ingredients.filter{ ingredient => isFresh( ranges, ingredient) }
   override def solver: Solver[Long, Int] = listSizeSolver
 
   @tailrec

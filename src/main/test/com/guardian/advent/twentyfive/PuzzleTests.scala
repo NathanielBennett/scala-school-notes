@@ -78,6 +78,17 @@ class PuzzleTests extends AnyFlatSpec with should.Matchers {
     }.run()
   }
 
+  "Day 6" should "return the correct values" in new TestRunner[Long, (List[String], List[(Char, Int)]), Long] {
+    override def testsAndExpected: List[(DecemberTwentyFive[Long, (List[String], List[(Char, Int)]), Long], Long)] =
+      List(
+        (DecemberSixPartOneTest, 4277556L),
+        (DecemberSixPartOneSolution, 5552221122013L),
+        (DecemberSixPartTwoTest, 3263827L),
+        (DecemberSixPartTwoSolution, 11371597126232L),
+      )
+    this.run()
+  }
+
   trait TestRunner[A, B, C] {
 
     def testsAndExpected: List[(DecemberTwentyFive[A,B,C], A)]
