@@ -23,6 +23,11 @@ trait ListSizeSolver[S] extends Solver[S,Int] {
   override def solution(list: List[S]): Int = list.length
 }
 
+trait ListMaxSolver[S] extends Solver[S, S] {
+  implicit val ordering: Ordering[S]
+  override def solution(list: List[S]): S = list.max
+}
+
 trait ListTotalSolution[S, T] extends Solver[S,T] {
 
   implicit val addable: Addable[S, T]

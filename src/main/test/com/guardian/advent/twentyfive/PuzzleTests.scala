@@ -1,7 +1,7 @@
 package com.guardian.advent.twentyfive
 
 import com.guardian.advent.DecemberTwentyFive
-import com.guardian.advent.grid.CharGrid
+import com.guardian.advent.grid.{CharGrid, GridEntry}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest._
 import flatspec._
@@ -87,6 +87,45 @@ class PuzzleTests extends AnyFlatSpec with should.Matchers {
         (DecemberSixPartTwoSolution, 11371597126232L),
       )
     this.run()
+  }
+
+  "Day 7" should "return the correct values" in {
+    new TestRunner[Int, CharGrid, GridEntry[Char]] {
+      override def testsAndExpected: List[(DecemberTwentyFive[Int, CharGrid, GridEntry[Char]], Int)] = List(
+        (DecemberSevenPartOneTest, 21),
+        (DecemberSevenPartOneSolution, 1609),
+      )
+    }.run()
+
+    new TestRunner[Long, CharGrid, Long] {
+      override def testsAndExpected: List[(DecemberTwentyFive[Long, CharGrid, Long], Long)] = List((DecemberSevenPartTwoTest, 40),
+       (DecemberSevenPartTwoSolution, 12472142047197L),
+      )
+    }.run()
+  }
+
+  "Day 8" should "return the correct values" in new TestRunner[Int, List[(Int, Int, Int)], Int] {
+    override def testsAndExpected: List[(DecemberTwentyFive[Int, List[(Int, Int, Int)], Int], Int)] = List(
+      (DecemberEightPartOneTest, 40),
+      (DecemberEightPartOneSolution, 54600),
+      (DecemberEightPartTwoTest, 25272),
+      (DecemberEightPartTwoSolution, 107256172),
+    )
+
+    this.run()
+  }
+
+  "Day 9" should "return the correct values" in new TestRunner[Long, List[(Int, Int)], Long] {
+    override def testsAndExpected: List[(DecemberTwentyFive[Long, List[(Int, Int)], Long], Long)] =
+      List(
+        (DecemberNinePartOneTest, 50L),
+        (DecemberNinePartOneSolution, 4750297200L),
+        (DecemberNinePartTwoTest, 24L),
+  //      (DecemberNinePartTwoSolution, 1578115935L),
+
+      )
+
+      this.run()
   }
 
   trait TestRunner[A, B, C] {

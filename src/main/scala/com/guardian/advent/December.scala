@@ -20,6 +20,10 @@ trait  December[A, S, T] extends RawInputProvider[S] with AdventOfCodePuzzle[T] 
 
   protected def listSizeSolver: ListSizeSolver[T] = new ListSizeSolver[T] {}
 
+  protected def listMaxSolver(implicit orderingT: Ordering[T]): ListMaxSolver[T] = new ListMaxSolver[T]  {
+    override implicit val ordering: Ordering[T] = orderingT
+  }
+
   protected def listTotalSolver(seed: A, solverTest: Boolean = true)(implicit addableImp: Addable[A,A]): Solver[A, A] =
     new ListTotalSolution[A, A] {
       override implicit val addable: Addable[A, A] = addableImp

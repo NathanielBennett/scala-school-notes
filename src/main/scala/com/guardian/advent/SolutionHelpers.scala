@@ -2,10 +2,22 @@ package com.guardian.advent
 
 import com.guardian.advent.grid.GridEntry
 
+import scala.annotation.tailrec
 import scala.collection.AbstractSeq
 import scala.collection.immutable.LinearSeq
 
 trait SolutionHelpers {
+
+  def combineOptions[A, B](maybeA: Option[A], maybeB: Option[B]): Option[(A, B)] = {
+    for {
+      a <- maybeA
+      b <- maybeB
+    } yield (a, b)
+  }
+
+  implicit def gridEntryListToString[A](gridEntries: Seq[GridEntry[A]]): String = {
+    gridEntries.foldLeft(new StringBuilder()) { case (strinBuilder,a) => strinBuilder.append(a.value)  }.toString
+  }
 
   implicit class RichBoolean(boolean: Boolean) {
       final def toOption[A](a: => A): Option[A] = if(boolean) Some(a) else None
@@ -24,9 +36,6 @@ trait SolutionHelpers {
 
   }
 
-  implicit def gridEntryListToString[A](gridEntries: Seq[GridEntry[A]]): String = {
-     gridEntries.foldLeft(new StringBuilder()) { case (strinBuilder,a) => strinBuilder.append(a.value)  }.toString
-  }
 
 
   implicit class RichTuple[A, B](tuple: (A, B)) {
@@ -143,6 +152,18 @@ trait SolutionHelpers {
     }
 
     def sliceTo(from: Int, to: Int) = list.slice(from, to + 1)
+
+    def uniquePairs: List[(A, A)] = {
+
+      @tailrec
+      def loop(remaining: List[A], acc: List[(A, A)] = List.empty ): List[(A, A)] = {
+         remaining match {
+           case Nil => acc
+           case head :: tail => loop(tail, tail.map{ case r => (head, r) } ::: acc )
+         }
+      }
+      loop(list)
+    }
   }
 
   implicit class RichTupleList[A](list: List[(A, A)]) {

@@ -205,6 +205,8 @@ trait Grid[T] extends Directions with SolutionHelpers {
   def getNeighbours(gridEntry: GridEntry[T], directions: List[Direction]): List[GridEntry[T]] =
     getNeigboursAndDirections(gridEntry, directions).map {case (entry, _) => entry}
 
+  def getNeighbourByDirection(gridEntry: GridEntry[T], direction: Direction): Option[GridEntry[T]] = getNeighbours(gridEntry, List(direction)).headOption
+
   def getFilteredNeighbours(gridEntry: GridEntry[T], directions: List[Direction])(filterEntries: GridEntry[T] => Boolean) : List[GridEntry[T]] =
     getNeighbours(gridEntry, directions).filter(filterEntries)
 
