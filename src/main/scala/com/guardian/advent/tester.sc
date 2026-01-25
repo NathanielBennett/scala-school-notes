@@ -1,44 +1,25 @@
-import scala.util.Try
-
-val line = "oneight"
-
-val stringNumbers = List(
-  ("one",  '1'),
-  ("two", '2'),
-  ("three", '3'),
-  ("four" , '4'),
-  ("five" , '5'),
-  ("six" , '6'),
-  ("seven" ,'7'),
-  ("eight" , '8'),
-  ("nine" , '9')
-)
-
-def listToInt(numbersForCalibration: List[Char]): Option[Int] = Try{
-  val toNumerify = numbersForCalibration match {
-    case List(x) => s"$x$x"
-    case List(x, y) => s"$x$y"
-    case _ => s"${numbersForCalibration.head}${numbersForCalibration.reverse.head}"
-  }
-  toNumerify.toInt
-}.toOption
-
-implicit class RichBoolean(val b: Boolean) {
-  def option[A](a: => A): Option[A] = if(b) Some(a) else None
+def nextPressesIterator(base: List[Int], current: Iterator[List[Int]] = Iterator.empty): Iterator[List[Int]] = {
+  if(current.isEmpty) base.iterator.map { i => List(i) }
+  else
+    current.flatMap{ curr => base.filter{ next => next != curr.last } map{ next => curr ::: List(next) } }
+      .map{ buttonIndexes => buttonIndexes.toSet }
+      .distinct
+      .map(_.toList)
 }
 
-val digitIndexes = line.zipWithIndex.toList.flatMap { case (c, index) =>
-  c.isDigit.option(((c, index)))
-}
+val l = List(
+  List(1,2,3).toSet,
+  List(2,1,3).toSet,
+  List(1,3,2).toSet,
+).iterator.distinct.map(_.toList).toList
 
-val numbersForCalibration = stringNumbers.foldLeft(digitIndexes) {case(indexes, (numberAsString, numberAsChar) ) =>
-  val indexOfDigitAsString = line.indexOf(numberAsString)
-  if(indexOfDigitAsString >= 0) {
-    indexes ::: List((numberAsChar,indexOfDigitAsString))
-  }
-  else indexes
-}
+val base = List(1,2,3,4)
 
-val sorted =  numbersForCalibration.sortBy{ case (_, index) => index}
-val st =  sorted.map{ case (numberAsChar, _) => numberAsChar }
-listToInt(st)
+val (first, current) = nextPressesIterator(base).duplicate
+first.size
+val (second, newCurrentOne) = nextPressesIterator(base, current).duplicate
+second.size
+val (third, newCurrentTwo) = nextPressesIterator(base, newCurrentOne).duplicate
+third.size
+val (fourth, newCurrentThree) = nextPressesIterator(base, newCurrentTwo).duplicate
+fourth.size

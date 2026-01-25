@@ -1,4 +1,6 @@
-val a = Set(1,2,5)
-val b = Set(2,3,4)
+val l = List(
+    "--out",
+    "datatech-platform-prod.staging.braze_consents"
+)
 
-val s = (2, 3)
+l.headOption.exists{ s => s.endsWith("out") }
