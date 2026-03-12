@@ -5,6 +5,7 @@ import com.guardian.advent.grid.GridEntry
 import scala.annotation.tailrec
 import scala.collection.AbstractSeq
 import scala.collection.immutable.LinearSeq
+import scala.util.Try
 
 trait SolutionHelpers {
 
@@ -164,6 +165,8 @@ trait SolutionHelpers {
       }
       loop(list)
     }
+
+    def getMaybe(maybeIndex: Int): Option[A] = Try{ list(maybeIndex) }.toOption
   }
 
   implicit class RichTupleList[A](list: List[(A, A)]) {

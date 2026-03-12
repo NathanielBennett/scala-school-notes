@@ -1,5 +1,4 @@
-val i1 = Iterator(1, 2)
-val i2 = Iterator(3, 3)
-val i3 = Iterator(4, 5)
+val l = List(1,2,3,4)
 
-(i1 ++ i2).toList
+val l2 = l.map{ i => !(i % 2 == 0) }
+val l3 = l.map{ i => if (i % 2 != 0) true else false }

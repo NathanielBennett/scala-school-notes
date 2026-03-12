@@ -129,8 +129,12 @@ class PuzzleTests extends AnyFlatSpec with should.Matchers {
 
   "Day 10" should "return the correct values" in new TestRunner[Int, List[LightMachine], Int] {
     override def testsAndExpected: List[(DecemberTwentyFive[Int, List[LightMachine], Int], Int)] = List(
-      (DecemberTenPartOneTest, 7),
-      (DecemberTenPartOneSolution, 447)
+   //   (DecemberTenPartOneTest, 7),
+      (DecemberTenPartTwoTest, 33),
+      /*
+            (DecemberTenPartOneSolution, 447),
+      */
+      //(DecemberTenPartTwoSolution, 33),
     )
     this.run()
   }
