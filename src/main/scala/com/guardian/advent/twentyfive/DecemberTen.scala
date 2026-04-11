@@ -1,5 +1,6 @@
 package com.guardian.advent.twentyfive
 
+import com.guardian.advent.twentyfive.DecemberTenPartTwoSolution.zeroJoltages
 import com.guardian.advent.twentyfour.{PuzzleSolution, PuzzleTest, Solver}
 import com.guardian.advent.{AdventOfCodeParser, DecemberTwentyFive}
 
@@ -13,10 +14,7 @@ case class LightMachine(indicatorLights: Seq[Boolean], buttons: List[(List[Int],
   lazy val buttonIndexes = buttons.map { case (_, index) => index }
   lazy val joltageIndexes = joltages.zipWithIndex.filter { case (joltage, _) => joltage > 0 && joltage % 2 == 1 }.map { case (_, i) => i }.toSet
 
-  val evenJoltages = joltages.forall{ joltage => joltage % 2 == 0}
-
   val numButtons = buttons.size
-  val indexedJoltages = joltages.zipWithIndex
 
 
   def buttonIterator(index: Int): Option[Iterator[Int]] = buttons.find{ case(_, buttonIndex) => index == buttonIndex }.map{ case(buttons, _) => buttons.iterator }
@@ -64,9 +62,10 @@ trait DecemberTen extends DecemberTwentyFive[Int, List[LightMachine], Int] with 
   final def iterateThroughPressGroups(lightMachine: LightMachine, buttonPresses: Int = 1, current: Iterator[List[Int]] = Iterator.empty): Int = {
     val (pressIterationTest, pressIterationGenerate)  = nextPressesIterator(lightMachine.buttonIndexes, current).duplicate
     val solved = tryButtonsForDepth(pressIterationTest, lightMachine)
-    if(solved.isDefined)
+    if(solved.isDefined) {
+      println(s"Presses $buttonPresses")
       buttonPresses
-    else iterateThroughPressGroups(lightMachine, buttonPresses + 1, pressIterationGenerate)
+    } else iterateThroughPressGroups(lightMachine, buttonPresses + 1, pressIterationGenerate)
   }
 
   @tailrec
@@ -105,7 +104,9 @@ trait DecemberTen extends DecemberTwentyFive[Int, List[LightMachine], Int] with 
        .groupMapReduce(identity){ _ => 1 }{ case(a, b) => a + b }
        .filter{ case(_, pressed) => pressed % 2 == 1 }
 
-    (oddPresses.keySet == lightMachine.lightIndies).toOption(allLightsLit)
+    val x = (oddPresses.keySet == lightMachine.lightIndies).toOption(allLightsLit)
+    x.foreach { to => println(s"Result $to") }
+    x
   }
 
   protected def makePressMap(allLightsList: List[Int]): Map[Int, Int] = {
@@ -113,24 +114,59 @@ trait DecemberTen extends DecemberTwentyFive[Int, List[LightMachine], Int] with 
       .groupMapReduce(identity){ _ => 1}{ case(a, b) => a + b }
   }
 
+  protected def pressesGroupsForMachine(lightMachine: LightMachine): Iterator[(List[Int], Int)] = {
+    //TODO refactor out index from machine
+    val l = lightMachine.buttons.map{ case(button, _) => button }
+      .toSet
+      .subsets()
+    l
+      l.map { buttonSet => (buttonSet.toList.flatten, buttonSet.size) }
+  }
 
   def checkPressess(presses: Map[Int, Int], lightMachine: LightMachine): Boolean
 }
 
 trait DecemberTenPartOne extends DecemberTen {
 
-  def rawSolution: List[Int] = rawInput.map { lightMachine => iterateThroughPressGroups(lightMachine) }
-  /*override def rawSolution: List[Int] = rawInput.zipWithIndex.map { case (lightMachine, index) =>
-    val g = iterateThroughPressGroups(lightMachine)
-    println(s"Machine $index, oresses: $g")
-    g
-  }*/
-
   override def checkPressess(presses: Map[Int, Int], lightMachine: LightMachine): Boolean = presses.keySet == lightMachine.lightIndies
+
+  override def rawSolution: List[Int] = {
+    rawInput.flatMap {
+      case lightMachine =>
+        val pressGroup = pressesGroupsForMachine(lightMachine)
+        fewestPressesForMachine(pressGroup, lightMachine.indicatorLights)
+    }
+  }
+
+  @tailrec
+  final def fewestPressesForMachine(pressIterator: Iterator[(List[Int], Int)], lights: Seq[Boolean]) : Option[Int] = {
+    if (pressIterator.isEmpty) None
+    else {
+      val (nextPressGroup, count) = pressIterator.next()
+      val lightsForPressGroup = pressCountsToLights(nextPressGroup, lights.size)
+      if ( lightsForPressGroup == lights ) Some(count) else fewestPressesForMachine(pressIterator, lights)
+    }
+  }
+
+  def pressCountsToLights(allLightsForPresses: List[Int], targetSize: Int): Seq[Boolean] = {
+    val pressIterator = allLightsForPresses.iterator
+      .groupMapReduce(identity){ _ => 1}{ case(a, b) => a + b }
+      .toSeq
+      .sortBy{ case (lightIndex, _) => lightIndex }
+
+    (0 until targetSize).toSeq.map {
+      targetIndex =>
+        pressIterator.find{ case(lightIndex, _) => lightIndex == targetIndex }
+          .map{ case(_, switchCount) => !(switchCount % 2 == 0) }.getOrElse(false)
+
+    }
+  }
 }
 
-object DecemberTenPartOneTest extends DecemberTenPartOne with PuzzleTest with App
-object DecemberTenPartOneSolution extends DecemberTenPartOne with PuzzleSolution with App
+object DecemberTenPartOneTest extends DecemberTenPartOne with PuzzleTest
+object DecemberTenPartOneSolution extends DecemberTenPartOne with PuzzleSolution
+
+
 
 trait DecemberTenPartTwo extends DecemberTen {
 
@@ -245,6 +281,172 @@ object DecemberTenPartTwoSolution extends DecemberTenPartTwo with PuzzleSolution
 
   import scala.collection.mutable.{Map => MutableMap}
 
+  val zeroJoltages = lm.joltages.map{_ => 0}
+
+  def pressesForSet(allLightsForPresses: List[Int], targetSize: Int): List[Int] = {
+     val pressIterator = allLightsForPresses.iterator
+       .groupMapReduce(identity){ _ => 1 }{ case(a, b) => a + b }
+       .toSeq
+       .sortBy{ case(lightIndex, _) => lightIndex }
+
+    (0 until targetSize).map {
+      targetIndex =>
+        pressIterator.find{ case(lightIndex, _) => lightIndex == targetIndex }
+          .map{ case(_, switchCount) => switchCount }
+          .getOrElse(0)
+    }.toList
+  }
+
+  def parity(joltages: List[Int]): List[Boolean] = joltages.map{ i => !(i % 2 == 0) }
+
+  val groupedJoltagesMe: Map[List[Boolean], List[(List[Int], Int)]] = pressesGroupsForMachine(lm)
+    .map { case(presses, pressCnt) =>
+      val pressTotals = pressesForSet(presses, lm.joltages.size)
+       pressTotals -> pressCnt
+    }
+    .toList
+    .groupBy{ case(joltages, _) => parity(joltages) }
+    .withDefaultValue(List.empty)
+
+
+  val memo = MutableMap.empty[List[Int], Option[Int]]
+
+  def findMin(joltages: List[Int], cnt: Int = 0): Option[Int] = {
+  //  println(s"Joltages($cnt): Joltages: $joltages")
+
+    memo.getOrElseUpdate(joltages, {
+    //  println(s"Get: $cnt")
+      if(joltages == zeroJoltages){
+        println(s"None $cnt")
+        Some(0)
+      }
+      else if (joltages.exists(_ < 0)) None
+      else {
+        val parities = parity(joltages)
+        val x = ( for {
+          (pressJoltages, presses) <- groupedJoltagesMe(parities).headOption
+          newJoltages = (joltages.zip(pressJoltages)).map {
+            case(a, b) =>
+              val c = a - b
+              c / 2
+          }
+          _ = println(s"For: ($cnt) Parities: $parities Jolt $joltages: New: $newJoltages.  $pressJoltages($presses)")
+          newPresses <- findMin(newJoltages, cnt + 1)
+        } yield {
+          val tot = 2 * newPresses + presses
+          println(s"Yield($cnt) Press Joltages: $pressJoltages New Joltages: $newJoltages Presses: $presses newPresses: $newPresses: Total: $tot")
+          tot
+        } )
+        println(s"x ($cnt): $x")
+        x.minOption
+      }
+    } )
+  }
+
+
+  def findMinMine(joltages: List[Int], currentPresses: Int = 0, cnt: Int = 0): Option[Int] = {
+
+    val parities = parity(joltages)
+    val (newJoltages, pressJoltages, presses) = groupedJoltagesMe(parities).headOption.map {
+      case (pressJoltages, presses) =>
+        val newJoltages = joltages.zip(pressJoltages).map { case (joltage, pressJoltage) =>
+          (joltage - pressJoltage) / 2
+        }
+        (newJoltages, pressJoltages, presses)
+    }.getOrElse(zeroJoltages, zeroJoltages, 0)
+    val nextPresses = 2 * presses + currentPresses
+    println(s"($cnt) Press joltages: $pressJoltages, new joltages: $newJoltages, presses: $presses, nextPresses: $nextPresses ")
+    if (newJoltages == zeroJoltages) Some(nextPresses)
+    else findMinMine(newJoltages, currentPresses + nextPresses, cnt + 1)
+  }
+
+  val myMin = findMinMine(lm.joltages)
+  println(s"Min $myMin")
+
 
 }
+
+object DecemberTenPartTwoDebugger extends DecemberTenPartTwo with PuzzleSolution with App {
+
+  val lightMachine = rawInput(11)
+
+  val zeroJoltages = lightMachine.joltages.map{_ => 0}
+
+  def pressesForSet( buttons: List[List[Int]] ): List[Int] = {
+    buttons.foldLeft(zeroJoltages) {
+      case (acc, button) => button.foldLeft(acc) {
+        case (acc, i) => acc.updated(i, acc(i) + 1)
+      }
+    }
+  }
+
+
+  val button = lightMachine.buttons.map{ case(b, _) => b }
+  println(s"Light machine: $lightMachine")
+  val buttonToSet = button.toSet
+  val buttonSubSets = button.toSet.subsets().map{ butt => butt.toList }.toList
+
+
+  println(s"Button $button")
+  println(s"ButtonsSet $buttonToSet")
+  println(s"ButtonsSubSets $buttonSubSets")
+  buttonSubSets.foreach{ but => println(s"Subset: $but(${but.size})")}
+  println("+++++")
+  val pressesPerSet = buttonSubSets.map{ case b =>
+    println("xx")
+      pressesForSet(b) -> b.size
+  }.sortBy{ case (_, presses) => presses }
+  println(s"Presses for set: $pressesPerSet")
+  pressesPerSet.foreach { case(presses, nPresses) => println(s"presses: $presses, cnt $nPresses") }
+
+  val groupedJoltages = pressesPerSet.groupBy{ case(joltages, _) => DecemberTenPartTwoSolution.parity(joltages) }
+  groupedJoltages.foreach{ case(lights, pressed) => println(s"Lights: $lights, presses: $pressed") }
+  println(s"Grouped $groupedJoltages")
+}
+
+object DecemberTenPartTwoDebuggerTwo extends DecemberTen with PuzzleSolution with App {
+
+  def pressesForSetMe(allLightsForPresses: List[Int], targetSize: Int): List[Int] = {
+    val pressIterator = allLightsForPresses.iterator
+      .groupMapReduce(identity){ _ => 1}{ case(a, b) => a + b}
+      .toSeq
+      .sortBy{ case(lightIndex, _) => lightIndex }
+
+    (0 until targetSize).map {
+      targetIndex =>
+        pressIterator.find{ case(lightIndex, _) => lightIndex == targetIndex }
+          .map{ case(_, switchCount) => switchCount }
+          .getOrElse(0)
+    }.toList
+  }
+
+  def parity(joltages: List[Int]): List[Boolean] = joltages.map{ i => !(i % 2 == 0) }
+
+  //Iterator[Set[List[Int
+
+
+  def groupJoltages(lm: LightMachine): Map[List[Boolean], List[(List[Int], Int)]] = {
+    pressesGroupsForMachine(lm)
+      .map { case (presses, pressCnt) =>
+        val pressTotals = pressesForSetMe(presses, lm.joltages.size)
+        pressTotals -> pressCnt
+      }
+      .toList
+      .groupBy { case (joltages, _) => parity(joltages) }
+      .withDefaultValue(List.empty)
+  }
+
+  override def checkPressess(presses: Map[Int, Int], lightMachine: LightMachine): Boolean = ???
+
+  override def rawSolution: List[Int] = ???
+
+  println("Maybe")
+  val groupedJoltages = rawInput.zipWithIndex.map { case(lm, index) => (groupJoltages(lm), index) }
+  val (multiple, single) = groupedJoltages.partition { case (pressCounts, index) =>
+    pressCounts.exists { case (a, b) => b.size > 1 }
+  }
+  println(s"Multiple ${multiple.size}")
+  println(s"Single ${single.size}")
+}
+
 
