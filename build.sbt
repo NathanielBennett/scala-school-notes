@@ -20,7 +20,8 @@ libraryDependencies ++= Seq(
   "io.circe" %% "circe-generic" % "0.14.10",
   "org.typelevel" %% "cats-core" % "2.6.1",
    "com.lihaoyi" %% "os-lib" % "0.11.4",
-  "io.circe" %% "circe-yaml-v12" % "0.16.0"
+  "io.circe" %% "circe-yaml-v12" % "0.16.0",
+  "io.kontainers" %% "purecsv" % "1.3.10"
 )
 
 

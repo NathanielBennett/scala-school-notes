@@ -119,7 +119,6 @@ trait DecemberTen extends DecemberTwentyFive[Int, List[LightMachine], Int] with 
     val l = lightMachine.buttons.map{ case(button, _) => button }
       .toSet
       .subsets()
-    l
       l.map { buttonSet => (buttonSet.toList.flatten, buttonSet.size) }
   }
 
@@ -277,7 +276,8 @@ object DecemberTenPartTwoTest extends DecemberTenPartTwo with PuzzleTest with Ap
 
 object DecemberTenPartTwoSolution extends DecemberTenPartTwo with PuzzleSolution with App {
 
-  val lm = rawInput(11)
+  //11 = 170
+  val lm = rawInput(1)
 
   import scala.collection.mutable.{Map => MutableMap}
 
@@ -311,33 +311,37 @@ object DecemberTenPartTwoSolution extends DecemberTenPartTwo with PuzzleSolution
 
   val memo = MutableMap.empty[List[Int], Option[Int]]
 
-  def findMin(joltages: List[Int], cnt: Int = 0): Option[Int] = {
-  //  println(s"Joltages($cnt): Joltages: $joltages")
+
+  def findMin(joltages: List[Int], cnt: Int = 0, index: Int = -1): Option[Int] = {
+    //println(s"Joltages($cnt): Joltages: $joltages")
 
     memo.getOrElseUpdate(joltages, {
     //  println(s"Get: $cnt")
       if(joltages == zeroJoltages){
-        println(s"None $cnt")
+        println(s"None $cnt, $index")
         Some(0)
       }
       else if (joltages.exists(_ < 0)) None
       else {
-        val parities = parity(joltages)
+        val joltagePresses = groupedJoltagesMe(parity(joltages))
+     //   println(s"($cnt) JoltPressess: ${joltagePresses}(${joltagePresses.size}) ")
         val x = ( for {
-          (pressJoltages, presses) <- groupedJoltagesMe(parities).headOption
+          ((pressJoltages, presses), pressIndex) <- joltagePresses.zipWithIndex
           newJoltages = (joltages.zip(pressJoltages)).map {
             case(a, b) =>
               val c = a - b
               c / 2
           }
-          _ = println(s"For: ($cnt) Parities: $parities Jolt $joltages: New: $newJoltages.  $pressJoltages($presses)")
-          newPresses <- findMin(newJoltages, cnt + 1)
+          newPresses <- findMin(newJoltages, cnt + 1, pressIndex)
         } yield {
           val tot = 2 * newPresses + presses
-          println(s"Yield($cnt) Press Joltages: $pressJoltages New Joltages: $newJoltages Presses: $presses newPresses: $newPresses: Total: $tot")
+          if(cnt == 4 && index == 0) {
+            println(s"($cnt) JoltPressess: ${joltagePresses}(${joltagePresses.size}) ")
+            println(s"Yield($cnt, $index) Press Joltages: $pressJoltages New Joltages: $newJoltages Presses: $presses newPresses: $newPresses: Total: $tot")
+          }
           tot
         } )
-        println(s"x ($cnt): $x")
+       // println(s"x ($cnt, $index): $x")
         x.minOption
       }
     } )
@@ -347,7 +351,9 @@ object DecemberTenPartTwoSolution extends DecemberTenPartTwo with PuzzleSolution
   def findMinMine(joltages: List[Int], currentPresses: Int = 0, cnt: Int = 0): Option[Int] = {
 
     val parities = parity(joltages)
-    val (newJoltages, pressJoltages, presses) = groupedJoltagesMe(parities).headOption.map {
+    val gr = groupedJoltagesMe(parities)
+    println(s"Size = ${gr.size}")
+    val (newJoltages, pressJoltages, presses) = gr.headOption.map {
       case (pressJoltages, presses) =>
         val newJoltages = joltages.zip(pressJoltages).map { case (joltage, pressJoltage) =>
           (joltage - pressJoltage) / 2
@@ -355,13 +361,60 @@ object DecemberTenPartTwoSolution extends DecemberTenPartTwo with PuzzleSolution
         (newJoltages, pressJoltages, presses)
     }.getOrElse(zeroJoltages, zeroJoltages, 0)
     val nextPresses = 2 * presses + currentPresses
-    println(s"($cnt) Press joltages: $pressJoltages, new joltages: $newJoltages, presses: $presses, nextPresses: $nextPresses ")
-    if (newJoltages == zeroJoltages) Some(nextPresses)
+    println(s"($cnt):: Press joltages: $pressJoltages, new joltages: $newJoltages, presses: $presses, nextPresses: $nextPresses ")
+    if (newJoltages == zeroJoltages || cnt > 20) Some(nextPresses)
     else findMinMine(newJoltages, currentPresses + nextPresses, cnt + 1)
   }
 
+  def findMinMineListTwo(joltages: List[Int], currentPresses: Int = 0, checkNext: List[(List[Int], Int)] = List.empty, cnt: Int = 0): Option[Int] = {
+
+    println(s"Current: $currentPresses")
+
+    val parities = parity(joltages)
+    val grouped = groupedJoltagesMe(parities)
+
+    val nextJoltagesAndPresses = grouped.flatMap {
+      case (pressJoltages, presses) =>
+        val newJoltages = joltages.zip(pressJoltages).map { case (joltage, pressJoltage) =>
+          (joltage - pressJoltage) / 2
+        }
+        if (newJoltages.exists { joltage => joltage < 0 }) None
+        else {
+          val nextPresses = 2 * presses + currentPresses
+          Some((newJoltages, pressJoltages, nextPresses))
+        }
+    }
+
+
+    nextJoltagesAndPresses match {
+      case Nil => checkNext match {
+        case Nil => None
+        case head :: tail =>
+          val (nextJoltages, nextPresses) = head
+          findMinMineListTwo(nextJoltages, nextPresses, tail)
+      }
+      case next if next.exists { case (joltages, _, _) => joltages == zeroJoltages } =>
+        next.map { case (_, _, presses) => presses }.minOption
+        case next =>
+        val sorted = next.sortBy { case (_, _, presses) => presses }
+        val (nextJoltages, _, nextPresses) = sorted.head
+        findMinMineListTwo(nextJoltages, currentPresses + nextPresses, sorted.tail.map { case (joltages, _, presses) => (joltages, currentPresses + presses) } ::: checkNext )
+    }
+  }
+  val min = findMin(lm.joltages)
+  //val min2 = findMinMine(lm.joltages)
+//  val min3 = findMinMineList(List((lm.joltages, 0)))
+  val min4 = findMinMineListTwo(lm.joltages, 0)
+  println(s"Other min $min")
+  //println(s"Other min $min2")
+ // println(s"Other min $min3")
+  println(s"Other min: $min4")
+
+
+/*
   val myMin = findMinMine(lm.joltages)
   println(s"Min $myMin")
+*/
 
 
 }

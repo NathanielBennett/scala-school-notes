@@ -30,14 +30,15 @@ trait SolutionHelpers {
      final def removeAllWhiteSpace: String = string.replaceAll("\\s", "")
   }
 
-
   implicit class RichIterator[A](iterator: Iterator[A]) {
     def groupMapReduce[K, B](key: A => K)(f: A => B)(reduce: (B, B) => B): Map[K, B] =
       iterator.to(LazyList).groupMapReduce(key)(f)(reduce)
 
   }
 
-
+  implicit class RichOption[A](option: Option[A]) {
+    def isNotDefined: Boolean = !option.isDefined
+  }
 
   implicit class RichTuple[A, B](tuple: (A, B)) {
 
@@ -167,6 +168,7 @@ trait SolutionHelpers {
     }
 
     def getMaybe(maybeIndex: Int): Option[A] = Try{ list(maybeIndex) }.toOption
+
   }
 
   implicit class RichTupleList[A](list: List[(A, A)]) {
