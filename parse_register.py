@@ -187,14 +187,13 @@ FLAT_PATTERN = re.compile(
 ELECTOR_LINE = re.compile(
     r'^'
     r'(?:[^0-9]{0,3})?'             # up to 3 non-digit noise chars (column bleed)
-    r"'?"                            # optional stray quote
+    r"'?"                           # optional stray quote
     r'(\d{1,4}(?:[/\.]\d+)?)'       # elector number (e.g. 94, 94/1, 1922/1)
-    r'([~\-\u2014=\.]{0,6})'        # optional vote marks glued to number
-    r'(?:\s+|(?=[A-Z\[]))'          # space OR immediately followed by letter/bracket
-    r'(.*)',                         # rest of line
+    r'([^\w\s]{0,6})'               # ANY glued punctuation (captures all dashes, pipes, underscores)
+    r'(?:\s+|(?=[a-zA-Z\[]))'       # space OR immediately followed by ANY letter/bracket
+    r'(.*)',                        # rest of line
     re.DOTALL
 )
-
 
 def parse_line(line, current_road):
     """

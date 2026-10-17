@@ -5,21 +5,24 @@ import scala.io.Source
 import scala.jdk.CollectionConverters._
 import scala.util.Try
 
-case class RawElector(rawElectoralNumber: Int, rawElectorData: List[String]) {
+case class RawElector(rawElectoralNumber: Int,  rawElectorData: List[String]) {
   lazy val isMultiHouse: Boolean = rawElectorData.headOption.exists(_.contains("/"))
+  lazy val nextTarget = rawElectoralNumber + 1
 
-  private def isSequentiallyCorrect(numberOfPreviousElector: Int): Boolean =
-    rawElectoralNumber > numberOfPreviousElector && (rawElectoralNumber - numberOfPreviousElector) < 3
+  private def isSequentiallyCorrect(previousElector: RawElector): Boolean = {
+    val previousElectorNumber = previousElector.rawElectoralNumber
+    rawElectoralNumber > previousElectorNumber && (rawElectoralNumber - previousElectorNumber) < 3
+  }
 
-  private def correctRollNumber(numberOfPreviousElector: Int): (Int, String) = {
-    rawElectorData.headOption.map { rawRoleNumber =>
-      splitRawRoleNumber(rawRoleNumber) match {
-        case Right((_, resident)) => (numberOfPreviousElector, s"$numberOfPreviousElector/$resident")
-        case Left(_) =>
-          val updated = if(isSequentiallyCorrect(numberOfPreviousElector)) rawElectoralNumber else numberOfPreviousElector + 1
-          (updated, updated.toString)
+
+  def withCleanRollNumber(previousElector: RawElector): RawElector = {
+
+    val (rollNumber, rollNumberS) =  splitRawRoleNumber(rawElectorData.head) match {
+        case Left(_) => (previousElector.nextTarget, s"${previousElector.nextTarget}")
+        case Right ((_, occupant)) => (previousElector.rawElectoralNumber, s"${previousElector.rawElectoralNumber}/$occupant")
       }
-    }.getOrElse(numberOfPreviousElector, numberOfPreviousElector.toString)
+
+    this.copy(rawElectoralNumber = rollNumber, rawElectorData = rollNumberS :: rawElectorData.tail )
   }
 
   private def splitRawRoleNumber(rawRoleNumber: String): Either[String, (String, String)] = {
@@ -29,10 +32,10 @@ case class RawElector(rawElectoralNumber: Int, rawElectorData: List[String]) {
     else Left(rawRoleNumber)
   }
 
-  def updateWithCorrectedRollNumber(numberOfPreviousElector: Int): RawElector = {
+/*  def updateWithCorrectedRollNumber(numberOfPreviousElector: Int): RawElector = {
     val (correctedRollNumber, correctedRollNumberString) = correctRollNumber(numberOfPreviousElector)
     RawElector(correctedRollNumber, correctedRollNumberString :: rawElectorData.tail)
-  }
+  }*/
 }
 
 object ElectoralNumberCorrector extends App {
@@ -41,19 +44,14 @@ object ElectoralNumberCorrector extends App {
 
   val lines = Source.fromFile(regPath).getLines().toList
 
-  def replaceElectoralRoleNo(rawRoleNo: String, currentRowNumber: Int): Int = {
-    if(rawRoleNo.contains("/")) {
-      Integer.parseInt(rawRoleNo.takeWhile{c => c.isDigit}) + 1
-    } else currentRowNumber + 1
-  }
-
   def rewriteRoleNumbers(rawElectors: List[RawElector], maybeLastElector: Option[RawElector] = None, acc: List[String] = List.empty): List[String] = {
 
     rawElectors match {
       case Nil => acc.reverse
       case head :: tail =>
         val clean = maybeLastElector.map {
-          lastElector => head.updateWithCorrectedRollNumber(lastElector.rawElectoralNumber)
+          lastElector =>
+            head.withCleanRollNumber(lastElector)
         }.getOrElse(head)
         rewriteRoleNumbers(tail, Some(clean), clean.rawElectorData.mkString(",") :: acc)
     }
@@ -68,7 +66,19 @@ object ElectoralNumberCorrector extends App {
 
   println(s"Raw Records ${lines.size}")
   println(s"With Role Numbers ${rawElectors.size}")
-  println(lines.take(2))
+
+  private val cleanElectors: List[String] = rewriteRoleNumbers(rawElectors)
+  println(s"Clean Numbers ${cleanElectors.size}")
+  rawElectors.zip(cleanElectors) foreach {
+    case(raw, clean) =>
+      println(s"${raw.rawElectorData.mkString(",")}")
+      println(s"${clean}")
+      println(s"======")
+
+  }
+
+
+  /*println(lines.take(2))
   println(rawElectors.headOption)
 
   val cleanElectors = rewriteRoleNumbers(rawElectors)
@@ -77,7 +87,7 @@ object ElectoralNumberCorrector extends App {
       println(rawElectors(index).rawElectorData.mkString(","))
       println(cleanElectors(index))
       println("++++")
-  }
+  }*/
   /*
     Files.write(Paths.get(regPath), cleanElectors.asJava)
   */
