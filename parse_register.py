@@ -186,15 +186,14 @@ FLAT_PATTERN = re.compile(
 #   [up to 3 noise chars][optional quote][elector number][optional vote marks][space or letter][rest]
 ELECTOR_LINE = re.compile(
     r'^'
-    r'(?:[^0-9]{0,3})?'             # up to 3 non-digit noise chars (column bleed)
-    r"'?"                           # optional stray quote
-    r'(\d{1,4}(?:[/\.]\d+)?)'       # elector number (e.g. 94, 94/1, 1922/1)
-    r'([^\w\s]{0,6})'               # ANY glued punctuation (captures all dashes, pipes, underscores)
-    r'(?:\s+|(?=[a-zA-Z\[]))'       # space OR immediately followed by ANY letter/bracket
-    r'(.*)',                        # rest of line
+    r'(?:[^0-9]{0,3})?'
+    r"'?"
+    r'(\d{1,6}(?:[/\.]\d+)?)'       # INCREASED from 4 to 6 to catch glued bleeds (e.g. '411562')
+    r'([^\w\s]{0,6})'
+    r'(?:\s+|(?=[a-zA-Z\[]))'
+    r'(.*)',
     re.DOTALL
 )
-
 def parse_line(line, current_road):
     """
     Parse one line of register text into an elector record dict.
@@ -226,13 +225,20 @@ def parse_line(line, current_road):
     # ── Column bleed correction ──────────────────────────────────────────────
     # If elector_no is only 1-2 digits, it's likely bleed from the other column.
     # Check if rest starts with a proper 3-4 digit elector number.
+    # ── Column bleed correction ──────────────────────────────────────────────
+    # ── Column bleed correction ──────────────────────────────────────────────
     if re.match(r'^\d{1,2}$', elector_no):
-        bleed_m = re.match(r"'?(\d{3,4}(?:[/\.]\d+)?)([~\-\u2014=\.]{0,6})\s*(.*)", rest)
+        # Existing logic for when bleed is separated by a space (e.g., '41 1562')
+        bleed_m = re.match(r"'?(\d{3,4}(?:[/\.]\d+)?)([^\w\s]{0,6})\s*(.*)", rest)
         if bleed_m:
             elector_no  = bleed_m.group(1)
             glued_marks = bleed_m.group(2)
             rest        = bleed_m.group(3).strip()
 
+    elif len(elector_no) > 4:
+        # NEW: Fix for when bleed is glued directly to elector number (e.g., '411562')
+        # Since polling district numbers are up to 4 digits long, we just keep the last 4.
+        elector_no = elector_no[-4:]
     # ── Voted detection ──────────────────────────────────────────────────────
     # A small mark to the left of the name = voted in person.
     # Marks can be glued to the elector number or lead the rest string.
@@ -406,18 +412,51 @@ with pdfplumber.open(PDF_PATH) as pdf:
             if not col_text:
                 continue
 
-            for line in col_text.split('\n'):
-                # Collapse the wide layout spaces
-                line = re.sub(r'\s{2,}', ' ', line).strip()
+            raw_lines = col_text.split('\n')
+            i = 0
+            while i < len(raw_lines):
+                # 1. Collapse the wide layout spaces
+                line = re.sub(r'\s{2,}', ' ', raw_lines[i]).strip()
+                i += 1
 
                 if not line or should_skip(line):
                     continue
 
-                # --- THE FIX ---
-                # layout=True inserts spaces into numbers due to wide kerning (e.g. '211 4', '2 115').
-                # This regex looks at the start of the line (ignoring up to 3 noise chars like '_')
-                # and glues separated digits back together before parsing.
-                line = re.sub(r'^([^\d]{0,3})(\d{1,3})\s+(\d{1,3})\b', r'\1\2\3', line)
+                # --- UPGRADED: Aggressive OCR Typo Fixer ---
+                # Scanners often misread digits as lookalike letters (e.g., '156Z', '1S62', 'l562').
+                # This intercepts the elector string, ignores leading house numbers/spaces,
+                # and forces lookalikes into digits BEFORE checking for spaces.
+                def fix_ocr_typo(m):
+                    prefix = m.group(1) or ""
+                    num = m.group(2).translate(str.maketrans('lIi!|SsGgZzOoBb', '111115566220088'))
+                    return f"{prefix}{num}"
+
+                # Match optional bleed digits/symbols, then 2-6 word chars that might contain typos
+                line = re.sub(r'^(\s*(?:\d{1,2}[^\w]*)?[^a-zA-Z0-9\|!]*)?([a-zA-Z0-9\|!]{2,6})(?=\s|[^a-zA-Z0-9]|$)', fix_ocr_typo, line)
+
+                # --- UPGRADED: Horizontal Glue ---
+                # Fix numbers shattered by spaces (e.g., '156 2' -> '1562')
+                def glue_shattered(m):
+                    prefix = m.group(1) or ""
+                    p1 = m.group(2)
+                    p2 = m.group(3)
+                    if len(p1) + len(p2) <= 4:
+                        return f"{prefix}{p1}{p2}"
+                    return m.group(0)
+
+                prev = ""
+                while line != prev:
+                    prev = line
+                    # Upgraded to allow underscores or glued text between house number and elector
+                    line = re.sub(r'^([^\d]*(?:\d{1,2}[^\w\d]*)?)?(\d{1,3})\s+(\d{1,3})\b', glue_shattered, line)
+
+                # 3. Vertical Stitcher: If the line is ONLY a number/punctuation, glue the next line to it
+                if re.match(r'^([^\d]{0,3})\d{1,4}(?:[/\.]\d+)?([^\w\s]{0,6})$', line):
+                    if i < len(raw_lines):
+                        next_line = re.sub(r'\s{2,}', ' ', raw_lines[i]).strip()
+                        if next_line and not should_skip(next_line):
+                            line = f"{line} {next_line}"
+                            i += 1  # Consume the line so it isn't parsed twice
 
                 detected_road = detect_road(line)
                 if detected_road:
@@ -433,7 +472,6 @@ with pdfplumber.open(PDF_PATH) as pdf:
                 entry = parse_line(line, current_road)
                 if entry:
                     records.append(entry)
-
 # Deduplicate by elector number (first occurrence wins)
 # seen, deduped = set(), []
 # for r in records:
