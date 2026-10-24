@@ -451,7 +451,9 @@ with pdfplumber.open(PDF_PATH) as pdf:
                     line = re.sub(r'^([^\d]*(?:\d{1,2}[^\w\d]*)?)?(\d{1,3})\s+(\d{1,3})\b', glue_shattered, line)
 
                 # 3. Vertical Stitcher: If the line is ONLY a number/punctuation, glue the next line to it
-                if re.match(r'^([^\d]{0,3})\d{1,4}(?:[/\.]\d+)?([^\w\s]{0,6})$', line):
+                # UPGRADED: Prevents 3-4 digit bleed numbers (like '1606') from eating adjacent records,
+                # while still allowing house numbers ('41') and marked electors ('1562-') to stitch.
+                if re.match(r'^([^\d]{0,3})\d{1,4}(?:[/\.]\d+)?([^\w\s]{1,6})$', line) or re.match(r'^\d{1,2}$', line):
                     if i < len(raw_lines):
                         next_line = re.sub(r'\s{2,}', ' ', raw_lines[i]).strip()
                         if next_line and not should_skip(next_line):

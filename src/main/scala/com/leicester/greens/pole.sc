@@ -1,8 +1,5 @@
-val l = "12345/6"
+import scala.util.Try
 
-val index = l.indexOf("/")
+val l = List("one", "two", "three")
 
-
-
-l.take(index)
-l.substring(index + 1)
+Try(l(4)).toOption.isDefined

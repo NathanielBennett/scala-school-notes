@@ -8,6 +8,7 @@ import scala.util.Try
 case class RawElector(rawElectoralNumber: Int,  rawElectorData: List[String]) {
   lazy val isMultiHouse: Boolean = rawElectorData.headOption.exists(_.contains("/"))
   lazy val nextTarget = rawElectoralNumber + 1
+  lazy val houseNumber = Try{rawElectorData(3)}.toOption.getOrElse("")
 
   private def isSequentiallyCorrect(previousElector: RawElector): Boolean = {
     val previousElectorNumber = previousElector.rawElectoralNumber
@@ -18,7 +19,8 @@ case class RawElector(rawElectoralNumber: Int,  rawElectorData: List[String]) {
   def withCleanRollNumber(previousElector: RawElector): RawElector = {
 
     val (rollNumber, rollNumberS) =  splitRawRoleNumber(rawElectorData.head) match {
-        case Left(_) => (previousElector.nextTarget, s"${previousElector.nextTarget}")
+        case Left(_) =>
+          (previousElector.nextTarget, s"${previousElector.nextTarget}")
         case Right ((_, occupant)) => (previousElector.rawElectoralNumber, s"${previousElector.rawElectoralNumber}/$occupant")
       }
 
@@ -69,14 +71,16 @@ object ElectoralNumberCorrector extends App {
 
   private val cleanElectors: List[String] = rewriteRoleNumbers(rawElectors)
   println(s"Clean Numbers ${cleanElectors.size}")
-  rawElectors.zip(cleanElectors) foreach {
+/*  rawElectors.zip(cleanElectors) foreach {
     case(raw, clean) =>
       println(s"${raw.rawElectorData.mkString(",")}")
       println(s"${clean}")
       println(s"======")
 
-  }
+  }*///
 
+  val ss = rawElectors.count{ raw => raw.houseNumber.isEmpty }
+  println(s"Missing numbers: ${ss}")
 
   /*println(lines.take(2))
   println(rawElectors.headOption)
