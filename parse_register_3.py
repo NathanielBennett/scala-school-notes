@@ -146,31 +146,27 @@ def should_skip(line):
 
 
 # Road headers can contain OCR glitches like 'Herschel) Street'
-def detect_road(line):
-    """Return the road name if this line is a road header, else None."""
-    clean = re.sub(r'\(co+nt\.?\)', '', line, flags=re.IGNORECASE)
-    clean = re.sub(r'\(co+ot\.?\)', '', clean, flags=re.IGNORECASE)
+def detect_road(text_chunk):
+    """
+    Return the road name if this line is a road header, else None.
+    Strips ALL spaces and punctuation to cleanly match wide-kerned
+    mid-column headers (e.g., 'H o l m f i e l d   R o a d').
+    """
+    # Strip all non-alphanumeric characters (spaces, dashes, parens)
+    clean_no_spaces = re.sub(r'\W+', '', text_chunk).lower()
 
-    # Strip stray OCR characters like closing parentheses or brackets
-    clean_norm = re.sub(r'[^\w\s]', '', clean).strip()
-
-    # Sort longest first so 'Avenue Road Extension' matches before 'Avenue Road'
+    # Sort longest first to prevent subset matching
     for road in sorted(KNOWN_ROADS, key=len, reverse=True):
-       # print(f"Road: {road}")
-        road_clean = re.sub(r'[^\w\s]', '', road).strip()
+        road_no_spaces = re.sub(r'\W+', '', road).lower()
 
-        # 1. Direct word-boundary search
-        if re.search(r'\b' + re.escape(road_clean) + r'\b', clean_norm, re.IGNORECASE):
-           # print(f"Found: {road}")
+        # 1. Direct match without spaces
+        if road_no_spaces in clean_no_spaces:
             return road
 
-        # 2. Handle single vs double letter OCR glitches (e.g. Herschel vs Herschell)
-        # Replaces double letters with single letters for flexible matching
-        #print(f"Handling {road}")
-        road_flex = re.sub(r'([a-z])\1', r'\1', road_clean, flags=re.IGNORECASE)
-        clean_flex = re.sub(r'([a-z])\1', r'\1', clean_norm, flags=re.IGNORECASE)
-        if re.search(r'\b' + re.escape(road_flex) + r'\b', clean_flex, re.IGNORECASE):
-         #   print(f"Found Handled: {road}")
+        # 2. Flexible match (handling single vs double letter OCR glitches)
+        road_flex = re.sub(r'([a-z])\1', r'\1', road_no_spaces)
+        clean_flex = re.sub(r'([a-z])\1', r'\1', clean_no_spaces)
+        if road_flex in clean_flex:
             return road
 
     return None
