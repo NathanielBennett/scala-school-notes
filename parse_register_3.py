@@ -29,6 +29,7 @@ Outputs:
 import pdfplumber
 import argparse
 import re
+import difflib
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -145,17 +146,18 @@ def should_skip(line):
     return False
 
 
-# Road headers can contain OCR glitches like 'Herschel) Street'
 def detect_road(text_chunk):
     """
     Return the road name if this line is a road header, else None.
-    Strips ALL spaces and punctuation to cleanly match wide-kerned
-    mid-column headers (e.g., 'H o l m f i e l d   R o a d').
+    Strips spaces and uses fuzzy matching to tolerate OCR spelling
+    mistakes (e.g. 'Hoimfield Road' or 'Holrnfield Road').
     """
-    # Strip all non-alphanumeric characters (spaces, dashes, parens)
     clean_no_spaces = re.sub(r'\W+', '', text_chunk).lower()
 
-    # Sort longest first to prevent subset matching
+    # Ignore tiny strings that might falsely trigger the fuzzy matcher
+    if len(clean_no_spaces) < 8:
+        return None
+
     for road in sorted(KNOWN_ROADS, key=len, reverse=True):
         road_no_spaces = re.sub(r'\W+', '', road).lower()
 
@@ -168,6 +170,16 @@ def detect_road(text_chunk):
         clean_flex = re.sub(r'([a-z])\1', r'\1', clean_no_spaces)
         if road_flex in clean_flex:
             return road
+
+        # 3. Fuzzy match (sliding window to catch 1-2 letter typos)
+        if len(clean_no_spaces) >= len(road_no_spaces):
+            for i in range(len(clean_no_spaces) - len(road_no_spaces) + 1):
+                window = clean_no_spaces[i:i+len(road_no_spaces)]
+                window_ratio = difflib.SequenceMatcher(None, road_no_spaces, window).ratio()
+
+                # An 85% match safely tolerates ~2 misspelled characters
+                if window_ratio > 0.85:
+                    return road
 
     return None
 
