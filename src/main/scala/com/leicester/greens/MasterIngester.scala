@@ -31,9 +31,11 @@ object MasterIngester extends App {
     val parseRes = os.proc(Seq("python", "parse_register.py") ++ baseArgs).call()
     parseRes.out.lines().foreach(println)
     println("-----")
+/*
     println("Recovering names")
     val recoveryRes = os.proc(Seq("python", "name_recovery_2.py") ++ baseArgs).call()
     recoveryRes.out.lines().foreach(println)
+*/
 
    }
 
