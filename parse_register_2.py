@@ -12,7 +12,7 @@ import pdfplumber
 import argparse
 import re
 import difflib
-from openpyxl import Workbookfrom openpyxl import Workbook
+from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -144,11 +144,11 @@ def parse_address_and_name(rest):
                 flat_id = code_part[0]
                 house_no = code_part[1:]
                 flat_floor = f"{prefix} {flat_id}".strip()
-            elif code_part.isdigit() and any(fl in pr 'ground', 'first', 'second', 'third', 'basement']):
-                flat_floor = re.sub(r'[\.\s]+$', '',
+            elif code_part.isdigit() and any(fl in prefix.lower() for fl in ['ground', 'first', 'second', 'third', 'basement']):
+                flat_floor = re.sub(r'[\.\s]+$', '', prefix).strip()
                 house_no = code_part
             else:
-                flat_floor = f"{prefix} {code_part}".
+                flat_floor = f"{prefix} {code_part}".strip()
                 if after_flat and re.match(r'^\d+[A-Z]?$', after_flat):
                     house_no = after_flat
         else:
@@ -207,85 +207,83 @@ records = []
 with pdfplumber.open(PDF_PATH) as pdf:
     current_road = ''
     # Pages 0-1 are title/key pages; data starts from page index 2
-    # Crop each half separately to avoid column merging
-    for col_crop in [
-        page.crop((0,     60, w / 2, h - 30)),
-        page.crop((w / 2, 60, w,     h - 30)),
-    ]:
-        col_text = col_crop.extract_text(layout=True)
-        if not col_text:
-            continue
+    for page in pdf.pages[2:]:
+        w, h = page.width, page.height
 
-        raw_lines = col_text.split('\n')
-        i = 0
-        while i < len(raw_lines):
-            line = re.sub(r'\s{2,}', ' ', raw_lines[i]).strip()
-            i += 1
-
-            if not line or should_skip(line):
+        # Crop each half separately to avoid column merging
+        for col_crop in [
+            page.crop((0,     60, w / 2, h - 30)),
+            page.crop((w / 2, 60, w,     h - 30)),
+        ]:
+            col_text = col_crop.extract_text(layout=True)
+            if not col_text:
                 continue
 
-            def fix_ocr_typo(m):
-                num = m.group(1).translate(str.maketrans('lIi!|SsGgZzOoBb', '111115566220088'))
-                return f"{num}{m.group(2)}"
+            raw_lines = col_text.split('\n')
+            i = 0
+            while i < len(raw_lines):
+                # 1. Collapse the wide layout spaces
+                line = re.sub(r'\s{2,}', ' ', raw_lines[i]).strip()
+                i += 1
 
-            line = re.sub(r'\b([a-zA-Z0-9\|!]{2,6})([^\w\s])', fix_ocr_typo, line)
-
-            def glue_shattered(m):
-                prefix = m.group(1) or ""
-                p1 = m.group(2)
-                p2 = m.group(3)
-                if len(p1) + len(p2) <= 4: return f"{prefix}{p1}{p2}"
-                return m.group(0)
-
-            prev = ""
-            while line != prev:
-                prev = line
-                line = re.sub(r'^([^\d]*(?:\d{1,2}[^\w\d]*)?)?(\d{1,3})\s+(\d{1,3})\b', glue_shattered, line)
-
-            # Vertical Stitcher
-            if re.match(r'^([^\d]{0,3})\d{1,4}(?:[/\.]\d+)?([^\w\s]{1,6})$', line) or re.match(r'^\d{1,2}$', line):
-                if i < len(raw_lines):
-                    next_line = re.sub(r'\s{2,}', ' ', raw_lines[i]).strip()
-                    if next_line and not should_skip(next_line):
-                        line = f"{line} {next_line}"
-                        i += 1
-
-            # Injected Road Detection: Evaluates the line regardless of merging
-            detected_road = detect_road(line)
-            if detected_road:
-                current_road = detected_road
-                line = re.sub(re.escape(detected_road), '', line, flags=re.IGNORECASE).strip()
-                line = re.sub(r'\(co+nt\.?\)', '', line, flags=re.IGNORECASE).strip()
-
-                if not line or not re.search(r'\d{2}', line):
+                if not line or should_skip(line):
                     continue
 
-            # Final Parsing
-            entry = parse_line(line, current_road)
+                # 2. UPGRADED OCR TYPO FIXER
+                # Searches the string for a standalone typo (like 'l562' or '1S62')
+                # and forces the first character to '1' and 'S' to '5'.
+                def fix_ocr_typo(m):
+                    num = m.group(1).translate(str.maketrans('lIi!|SsGgZzOoBb', '111115566220088'))
+                    return f"{num}{m.group(2)}"
 
-            # Fallback capture for disjointed records like 1631
-            if not entry and re.match(r'^\d{3,4}\s*\|\s*\d+$', line):
-                parts = line.split('|')
-                entry = {
-                    'Elector No': parts[0].strip(),
-                    'Road': current_road,
-                    'Flat / Floor Detail': '',
-                    'House No': parts[1].strip(),
-                    'Name': '[Name not readable - crossed out]',
-                    'Letter Code': '',
-                    'Voted (Y/N)': 'N',
-                    'Notes': '',
-                    'Year': YEAR,
-                    'Election': ELECTION_TYPE,
-                    'Likelihood to Vote GP (1-5)': '',
-                    'House/Flat': 'House',
-                    'Polling District': POLLING_DISTRICT,
-                    'Usual Vote (Party)': ''
-                }
+                line = re.sub(r'\b([a-zA-Z0-9\|!]{2,6})([^\w\s])', fix_ocr_typo, line)
 
-            if entry:
-                records.append(entry)# Deduplicate by elector number (first occurrence wins)
+                # 3. HORIZONTAL GLUE
+                # Fixes numbers shattered by spaces (e.g., '211 4' -> '2114')
+                def glue_shattered(m):
+                    prefix = m.group(1) or ""
+                    p1 = m.group(2)
+                    p2 = m.group(3)
+                    if len(p1) + len(p2) <= 4:
+                        return f"{prefix}{p1}{p2}"
+                    return m.group(0)
+
+                prev = ""
+                while line != prev:
+                    prev = line
+                    line = re.sub(r'^([^\d]*(?:\d{1,2}[^\w\d]*)?)?(\d{1,3})\s+(\d{1,3})\b', glue_shattered, line)
+
+                # 4. VERTICAL STITCHER
+                # If the line is ONLY a 1-4 digit number + punctuation, glue next line
+                if re.match(r'^([^\d]{0,3})\d{1,4}(?:[/\.]\d+)?([^\w\s]{1,6})$', line) or re.match(r'^\d{1,2}$', line):
+                    if i < len(raw_lines):
+                        next_line = re.sub(r'\s{2,}', ' ', raw_lines[i]).strip()
+                        if next_line and not should_skip(next_line):
+                            line = f"{line} {next_line}"
+                            i += 1
+
+                # 5. ROAD DETECTION (Must line up with the 'if' above, NOT inside it!)
+                detected_road = detect_road(line)
+                if detected_road:
+                    current_road = detected_road
+
+                    # Sometimes an elector is on the exact same line as the road header.
+                    # We strip the road name and parse whatever is left.
+                    remainder = re.sub(re.escape(detected_road), '', line, flags=re.IGNORECASE).strip()
+                    remainder = re.sub(r'\(co+nt\.?\)', '', remainder, flags=re.IGNORECASE).strip()
+
+                    if remainder and re.search(r'\d{2}', remainder):
+                        entry = parse_line(remainder, current_road)
+                        if entry:
+                            records.append(entry)
+                    continue
+
+                # 6. FINAL PARSING
+                entry = parse_line(line, current_road)
+                if entry:
+                    records.append(entry)
+
+# Deduplicate by elector number (first occurrence wins)
 
 except Exception as e:
     print(f"Error opening {PDF_PATH}: {e}")

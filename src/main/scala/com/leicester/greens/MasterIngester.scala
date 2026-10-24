@@ -28,7 +28,7 @@ object MasterIngester extends App {
     val baseArgs = makeArgsList("south", ward, pollingDistrict.toUpperCase, section, page)
     println(s"Base args: $baseArgs")
     println("Parsing")
-    val parseRes = os.proc(Seq("python", "parse_register.py") ++ baseArgs).call()
+    val parseRes = os.proc(Seq("python", "parse_register_3.py") ++ baseArgs).call()
     parseRes.out.lines().foreach(println)
     println("-----")
 /*
