@@ -44,6 +44,11 @@ trait IntSolver extends ListTotalSolution[Int, Int] {
   override def foldSeed: Int = 0
 }
 
+trait IntListProductSolver extends Solver[Int, Int] {
+  override def solution(list: List[Int]): Int =
+    list.foldRight(1) { case (a, b) => a * b }
+}
+
 trait PuzzleTest {
   def test: Boolean = true
 }
