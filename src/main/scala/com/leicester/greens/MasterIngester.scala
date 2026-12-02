@@ -14,7 +14,7 @@ object MasterIngester extends App {
     ("westcotes", List(("wca",2), ("wcb",1), ("wcc",1)))
 */
 //    ("knighton", List(("knc", 1)))
-     ("stoneygate", List(("stb", 1, 2)))//, ("stb", 2, 2), ("std", 1, 3)))
+     ("stoneygate", List(("stb", 2, 2), ("std", 1, 3)))
   )
 
 
@@ -25,18 +25,16 @@ object MasterIngester extends App {
     page <- (1 to pages)
   } yield {
     println(s"Processing: $ward, district: $pollingDistrict(${section}_${page})")
-    val baseArgs = makeArgsList("south", ward, pollingDistrict.toUpperCase, section, page)
+   /* val baseArgs = makeArgsList("south", ward, pollingDistrict.toUpperCase, section, page)
     println(s"Base args: $baseArgs")
     println("Parsing")
     val parseRes = os.proc(Seq("python", "parse_register_3.py") ++ baseArgs).call()
     parseRes.out.lines().foreach(println)
     println("-----")
-/*
     println("Recovering names")
     val recoveryRes = os.proc(Seq("python", "name_recovery_2.py") ++ baseArgs).call()
     recoveryRes.out.lines().foreach(println)
 */
-
    }
 
 

@@ -13,7 +13,17 @@ class PuzzleTests extends AnyFlatSpec with should.Matchers {
       (DecemberOnePartOneTest, 186276),
       (DecemberOnePartOneSolution, 236505828),
       (DecemberOnePartTwoTest, 193050),
-      (DecemberOnePartTwoSolution, 236505828),
+      (DecemberOnePartTwoSolution, 275757876),
+    )
+    this.run()
+  }
+
+  "Day Two" should "return the correct values" in new TestRunner[Int, List[String], Int] {
+    override def testsAndExpected: List[(DecemberTwentySix[Int, List[String], Int], Int)] = List(
+      (DecemberTwoPartOneTest, 16),
+      (DecemberTwoPartOneSolution, 3681),
+      (DecemberTwoPartTwoTest, 32),
+      (DecemberTwoPartTwoSolution, 5935),
     )
     this.run()
   }
@@ -23,7 +33,7 @@ class PuzzleTests extends AnyFlatSpec with should.Matchers {
     def testsAndExpected: List[(DecemberTwentySix[A,B,C], A)]
 
     def run(): Unit = {
-      testsAndExpected.foreach{
+      testsAndExpected.foreach {
         case (puzzle, expectedSolution) => puzzle.solve shouldBe expectedSolution
       }
     }

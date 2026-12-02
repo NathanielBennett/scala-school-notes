@@ -1,5 +1,8 @@
 import scala.util.Try
 
-val l = List("one", "two", "three")
+val email = "Iqbal Mohammed, "
 
-Try(l(4)).toOption.isDefined
+val sb = new StringBuilder(s"${email.head}")
+val s = sb.toString()
+
+

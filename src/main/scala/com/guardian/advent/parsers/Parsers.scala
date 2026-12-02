@@ -42,6 +42,8 @@ trait StringParser extends AdventOfCodeParser[String, List[String]] {
   override def sequenceToCollection(seq: Seq[String]): List[String] = seq.toList
 }
 
+
+
 trait IntegerTupleParser extends AdventOfCodeParser[(Int, Int), List[(Int, Int)]] {
 
   override def sequenceToCollection(seq: Seq[(Int, Int)]): List[(Int, Int)] = seq.toList

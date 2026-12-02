@@ -10,7 +10,9 @@ trait DecemberThree[A] extends DecemberTwentyFive[A, List[List[Int]], A] with In
 
   override def day: Int = 3
 
-  override def rawSolution: List[A] = rawInput.map { bank => highVoltage(bank) }
+  override def rawSolution: List[A] = {
+    rawInput.map { bank => highVoltage(bank) }
+  }
 
   def highVoltage(ints: List[Int]): A
 }

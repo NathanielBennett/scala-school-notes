@@ -35,6 +35,11 @@ trait DecemberTwentyFive[A, S, T] extends December[A,S,T] {
   override lazy val fileName: String = s"advent.2025/$resourceName"
 }
 
+trait DecemberTwentySix[A, S, T] extends December[A,S,T] {
+  override lazy val fileName: String = s"advent.2026/$resourceName"
+}
+
+
 trait PuzzleDebugger extends InputFileReader {
   def debugCase: Int
 
